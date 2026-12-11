@@ -102,11 +102,21 @@ function parseReceiptText(text: string, defaultCustomerName = 'ERFAI'): Partial<
       }
     }
 
-    // BL/TH
-    if (!blnThn && (upper.includes('BL/TH') || upper.includes('BLN') || upper.includes('BULAN'))) {
-      const nextLine = lines[i + 1] || '';
-      const matchBln = (line + ' ' + nextLine).match(/([A-Z0-9\/]{3,7})/i);
-      if (matchBln) blnThn = matchBln[1];
+    // BL/TH (e.g. Nov26, Des26, Okt26 extracted from below rincian tagihan)
+    if (!blnThn) {
+      const searchBlock = line + ' ' + (lines[i + 1] || '') + ' ' + (lines[i + 2] || '');
+      const matchMonthYr = searchBlock.match(/\b(Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov|Des)\s*(\d{2})\b/i) ||
+                           searchBlock.match(/\b(Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov|Des)(\d{2})\b/i);
+      if (matchMonthYr) {
+        const m = (matchMonthYr[1] || 'Nov').toLowerCase();
+        const cap = m.charAt(0).toUpperCase() + m.slice(1);
+        const yr = matchMonthYr[2] || '26';
+        blnThn = `${cap}${yr}`;
+      } else if (upper.includes('BL/TH') || upper.includes('BLN') || upper.includes('BULAN')) {
+        const nextLine = lines[i + 1] || '';
+        const matchBln = (line + ' ' + nextLine).match(/([A-Z0-9\/]{3,7})/i);
+        if (matchBln) blnThn = matchBln[1];
+      }
     }
 
     // STAND METER (5 digit - 5 digit)
@@ -139,6 +149,20 @@ function parseReceiptText(text: string, defaultCustomerName = 'ERFAI'): Partial<
     }
   }
 
+  // Also check globally across all lines for month+year if not found yet
+  if (!blnThn) {
+    for (const l of lines) {
+      const mYr = l.match(/\b(Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov|Des)\s*(\d{2})\b/i) ||
+                  l.match(/\b(Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov|Des)(\d{2})\b/i);
+      if (mYr) {
+        const m = (mYr[1] || 'Nov').toLowerCase();
+        const cap = m.charAt(0).toUpperCase() + m.slice(1);
+        blnThn = `${cap}${mYr[2]}`;
+        break;
+      }
+    }
+  }
+
   if (foundDate) {
     tanggal = `${foundDate} ${foundTime}`;
   } else {
@@ -147,11 +171,11 @@ function parseReceiptText(text: string, defaultCustomerName = 'ERFAI'): Partial<
     tanggal = `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()} 17:05 WIB`;
   }
 
-  // Fallbacks matching the user's sample receipt (Erfai, R1 / 450 VA)
+  // Fallbacks matching the user's sample receipt
   if (!idpel) idpel = '518030613503';
   if (!namaPelanggan) namaPelanggan = defaultCustomerName || 'ERFAI';
   if (!tarifDaya) tarifDaya = 'R1 / 450 VA';
-  if (!blnThn) blnThn = 'NOV 26';
+  if (!blnThn) blnThn = 'Nov26';
   if (!standMeter) standMeter = '27660-27775';
   if (rpTagPln === 0) rpTagPln = 52850;
   if (!noRef) noRef = '2611193235680534';
@@ -176,7 +200,7 @@ export function generateRandomReceipt(defaultCustomerName = 'ERFAI'): ReceiptDat
   const idpel = '518030613503';
   const namaPelanggan = defaultCustomerName || 'ERFAI';
   const tarifDaya = 'R1 / 450 VA';
-  const blnThn = 'NOV 26';
+  const blnThn = 'Nov26';
   const standMeter = '27660-27775';
   const rpTagPln = 52850;
   const adminBank = 5000;
